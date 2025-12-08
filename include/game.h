@@ -58,10 +58,11 @@ private:
     void initialize_reels();
 
     /* handle game logic */
-    void update_cells();
+    void update_cells(bool bonus_round);
     int evaluate_line(std::vector<SlotCell>& cells, const std::vector<int>& line_indices, int bet, int line_id);
     int check_winning_combinations(std::vector<SlotCell>& cells);
-    void activate_bonus_feature();
+    bool check_for_bonus(int scatters);
+
 
     /* animations */
     void start_pulse_for_line(const std::vector<int>& line_indices, int repetitions);
@@ -107,8 +108,12 @@ private:
     unsigned int scatter_texture{};
 
     bool bonus_active{false};
+    int bonus_spins_remaining{};
+    int total_bonus_won{};
 
+    /* helper functions */
     int pick_valid_symbol_for_reel(int reel_index,
-                                   const std::vector<float>& weights,
-                                   const bool has_scatter_on_reel[cols]);
+                           const std::vector<float>& weights,
+                           const bool has_scatter_on_reel[cols], bool bonus_round);
+
 };

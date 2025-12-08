@@ -87,7 +87,7 @@ void Game::initialize_symbols()
         }
         else if (s->type == SymbolType::Scatter)
         {
-            s->set_symbol_odds(.5f);
+            s->set_symbol_odds(1.f);
         }
     }
 }
@@ -131,11 +131,11 @@ void Game::initialize_cells()
     }
 
     // After creating cells, assign symbols for the first time. do not check for winnings here
-    update_cells();
+    // update_cells(false);
 }
 
 int Game::pick_valid_symbol_for_reel(int reel_index, const std::vector<float>& weights,
-                                     const bool has_scatter_on_reel[cols])
+                                     const bool has_scatter_on_reel[cols], const bool bonus_round)
 {
     // Keep sampling from the weighted distribution until we hit a symbol
     // that satisfies both the Wild and Scatter constraints for this reel.
@@ -152,7 +152,8 @@ int Game::pick_valid_symbol_for_reel(int reel_index, const std::vector<float>& w
         }
 
         // Rule 2: Only one Scatter per reel
-        if (type == SymbolType::Scatter && has_scatter_on_reel[reel_index])
+        if ((type == SymbolType::Scatter && has_scatter_on_reel[reel_index]) ||
+            (type == SymbolType::Scatter && bonus_round))
         {
             continue; // reject and resample
         }
@@ -162,7 +163,7 @@ int Game::pick_valid_symbol_for_reel(int reel_index, const std::vector<float>& w
 }
 
 
-void Game::update_cells()
+void Game::update_cells(bool bonus_round)
 {
     if (symbols.empty() || slot_cells.empty())
     {
@@ -179,6 +180,7 @@ void Game::update_cells()
 
     // Track whether each reel already has a Scatter assigned
     bool has_scatter_on_reel[cols] = { false, false, false, false, false };
+    int total_scatters = 0;
 
     // Helper: map TextureType to concrete OpenGL texture ID
     auto get_texture_id_for_type = [this](const TextureType t) -> unsigned int
@@ -214,13 +216,14 @@ void Game::update_cells()
         const int reel_index = index % cols;
 
         // Use helper to pick a valid symbol index for this reel
-        int symbol_idx = pick_valid_symbol_for_reel(reel_index, weights, has_scatter_on_reel);
+        int symbol_idx = pick_valid_symbol_for_reel(reel_index, weights, has_scatter_on_reel, bonus_round);
         cell.symbol = symbols[symbol_idx];
 
         // If we just placed a Scatter, remember it for this reel
         if (cell.symbol->type == SymbolType::Scatter)
         {
             has_scatter_on_reel[reel_index] = true;
+            total_scatters++;
         }
 
         if (!cell.mesh || !cell.symbol)
@@ -233,7 +236,38 @@ void Game::update_cells()
         cell.mesh->set_shader_type(ShaderType::Texture);
         cell.mesh->set_texture_id(tex_id);
     }
+
+    if (!bonus_round)
+    bonus_active = check_for_bonus(total_scatters);
+
 }
+
+bool Game::check_for_bonus(int scatters)
+{
+    if (scatters >= 3)
+    {
+        bonus_active = true;
+        switch (scatters)
+        {
+            case 3:
+                bonus_spins_remaining = 10;
+                break;
+            case 4:
+                bonus_spins_remaining = 15;
+                break;
+            case 5:
+                bonus_spins_remaining = 20;
+                break;
+            default:
+                bonus_spins_remaining = 10;
+        }
+        std::cout << "Bonus round triggered! you won " << bonus_spins_remaining << " free spins!\n";
+        return true;
+    }
+
+    return false;
+}
+
 
 void Game::update_animations(float delta_time_ms)
 {
@@ -581,33 +615,50 @@ int Game::check_winning_combinations(std::vector<SlotCell>& cells)
 
 void Game::spin(const int credits)
 {
-    if (total_credits < credits)
+    if (!bonus_active)
     {
-        std::cout << "Insufficient balance to spin. Current balance: " << total_credits << "\n";
-        return;
+        if (total_credits < credits)
+        {
+            std::cout << "Insufficient balance to spin. Current balance: " << total_credits << "\n";
+            return;
+        }
+
+        total_credits -= credits;
+        std::cout << "Spinning... for: " << credits << std::endl;
     }
-
-    total_credits -= credits;
-    std::cout << "Spinning... Cost: " << credits << ", New balance: " << total_credits << "\n";
-
-    update_cells();
+    else
+    {
+        // In bonus round, decrement remaining spins
+        if (bonus_spins_remaining > 0)
+        {
+            bonus_spins_remaining--;
+            std::cout << "Bonus spin! Spins remaining: " << bonus_spins_remaining << "\n";
+        }
+        else
+        {
+            bonus_active = false;
+            std::cout << "Bonus complete, you won " << total_bonus_won << " during the bonus round!\n";
+            total_bonus_won = 0;
+        }
+    }
+    update_cells(bonus_active);
 
     // Start reel reveal animation for this spin
     reel_state.active  = true;
     reel_state.time_ms = 0.0f;
 
-    int winnings = check_winning_combinations(slot_cells);
-    if (winnings > 0)
-    {
-        total_credits += winnings;
-        std::cout << "You won! Winnings: " << winnings << ", New balance: " << total_credits << "\n";
-    }
-    else
-    {
-        std::cout << "Get rekt!.\n";
-    }
+    int win = check_winning_combinations(slot_cells);
 
-    std::cout << "\n";
+    if (win > 0)
+    {
+        std::cout << "You won " << win << std::endl;
+    }
+    total_credits += win;
+    if (bonus_active)
+    {
+        total_bonus_won += win;
+    }
+    std::cout << "Credits: " << total_credits << std::endl;
 }
 
 void Game::initialize_reels()
