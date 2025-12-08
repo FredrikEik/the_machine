@@ -74,20 +74,20 @@ void Game::initialize_symbols()
         }
         else if (s->type == SymbolType::Green)
         {
-            s->set_symbol_odds(1.f);
+            s->set_symbol_odds(.8f);
         }
         else if (s->type == SymbolType::Blue)
         {
-            s->set_symbol_odds(1.0f);
+            s->set_symbol_odds(.8f);
         }
         else if (s->type == SymbolType::Wild)
         {
-            s->set_symbol_odds(.2f);
+            s->set_symbol_odds(.5f);
             s->set_wild(true);
         }
         else if (s->type == SymbolType::Scatter)
         {
-            s->set_symbol_odds(1.f);
+            s->set_symbol_odds(.8f);
         }
     }
 }
@@ -150,7 +150,6 @@ int Game::pick_valid_symbol_for_reel(int reel_index, const std::vector<float>& w
         {
             continue; // reject and resample
         }
-
         // Rule 2: Only one Scatter per reel
         if ((type == SymbolType::Scatter && has_scatter_on_reel[reel_index]) ||
             (type == SymbolType::Scatter && bonus_round))
@@ -161,7 +160,6 @@ int Game::pick_valid_symbol_for_reel(int reel_index, const std::vector<float>& w
         return symbol_idx; // valid for this reel
     }
 }
-
 
 void Game::update_cells(bool bonus_round)
 {
@@ -217,6 +215,18 @@ void Game::update_cells(bool bonus_round)
 
         // Use helper to pick a valid symbol index for this reel
         int symbol_idx = pick_valid_symbol_for_reel(reel_index, weights, has_scatter_on_reel, bonus_round);
+
+        // In normal round, reset wild tracking for this index
+        if (!bonus_round)
+        {
+            has_wild_on_index[index] = false;
+        }
+        // In bonus, if this index was previously wild, force it to wild again
+        if (bonus_round && has_wild_on_index[index])
+        {
+            symbol_idx = keep_wild_sticky();
+        }
+
         cell.symbol = symbols[symbol_idx];
 
         // If we just placed a Scatter, remember it for this reel
@@ -224,6 +234,10 @@ void Game::update_cells(bool bonus_round)
         {
             has_scatter_on_reel[reel_index] = true;
             total_scatters++;
+        }
+        else if (cell.symbol->type == SymbolType::Wild && bonus_round)
+        {
+            has_wild_on_index[index] = true;
         }
 
         if (!cell.mesh || !cell.symbol)
@@ -242,8 +256,27 @@ void Game::update_cells(bool bonus_round)
 
 }
 
-bool Game::check_for_bonus(int scatters)
+int Game::keep_wild_sticky() const
 {
+
+    // Find the index in 'symbols' that corresponds to SymbolType::Wild
+    for (int i = 0; i < static_cast<int>(symbols.size()); ++i)
+    {
+        if (symbols[i]->type == SymbolType::Wild)
+        {
+            return i;
+        }
+    }
+    // Fallback: no wild symbol defined; keep existing symbol
+    return 0;
+}
+
+bool Game::check_for_bonus(const int scatters)
+{
+    if (scatters >= 2)
+    {
+        tease_special_feature = true;
+    }
     if (scatters >= 3)
     {
         bonus_active = true;
@@ -571,8 +604,6 @@ int Game::evaluate_line(std::vector<SlotCell>& cells, const std::vector<int>& li
             break;
         case 5:
             reps = 5;
-            tease_special_feature = true;
-            std::cout << "Teasing!!!!\n";
             break;
 
         default: reps = 1; break;
@@ -629,7 +660,7 @@ void Game::spin(const int credits)
     else
     {
         // In bonus round, decrement remaining spins
-        if (bonus_spins_remaining > 0)
+        if (bonus_spins_remaining > 1)
         {
             bonus_spins_remaining--;
             std::cout << "Bonus spin! Spins remaining: " << bonus_spins_remaining << "\n";

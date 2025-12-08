@@ -111,9 +111,12 @@ private:
     int bonus_spins_remaining{};
     int total_bonus_won{};
 
+    bool has_wild_on_index[rows * cols] = { false };
+
     /* helper functions */
     int pick_valid_symbol_for_reel(int reel_index,
                            const std::vector<float>& weights,
                            const bool has_scatter_on_reel[cols], bool bonus_round);
+    int keep_wild_sticky() const;
 
 };
