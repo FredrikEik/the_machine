@@ -28,6 +28,8 @@ add_executable(the_machine
     ${render_dir}/mesh.cpp
     ${render_dir}/graphic_factory.cpp
     ${render_dir}/geometry.cpp
+    ${render_dir}/texture.cpp
+    ${render_dir}/stb_image_impl.cpp
     ${game_dir}/rng.cpp
     ${game_dir}/game.cpp
     ${game_dir}/game_base.cpp

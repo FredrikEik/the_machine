@@ -2,7 +2,6 @@
 #define THE_MACHINE_RENDERER_H
 
 #include <unordered_map>
-
 #include "mesh.h"
 #include "shader.h"
 

@@ -1,5 +1,6 @@
 #include "game.h"
 #include "graphic_factory.h"
+#include "texture.h"
 #include <iostream>
 #include <random>
 #include <thread>
@@ -31,18 +32,26 @@ void Game::initialize_background()
 void Game::initialize_symbols()
 {
     // Simple symbol palette (regular symbols only for now)
-    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Blue, glm::vec4(0.0f, 0.0f, 1.0f, 1.0f)));
-    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Green, glm::vec4(0.0f, 1.0f, 0.0f, 1.0f)));
-    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Purple, glm::vec4(0.5f, 0.0f, 0.5f, 1.0f)));
-    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Red, glm::vec4(1.0f, 0.0f, 0.0f, 1.0f)));
-    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Gold, glm::vec4(1.0f, 0.84f, 0.0f, 1.0f)));
+    // Load jack.png texture for Blue
+    texture tex;
+    jack_texture = tex.load_texture("../src/utils/textures/jack.png");
+    queen_texture = tex.load_texture("../src/utils/textures/queen.png");
+    king_texture = tex.load_texture("../src/utils/textures/king.png");
+    ace_texture = tex.load_texture("../src/utils/textures/ace.png");
+    dragon_texture = tex.load_texture("../src/utils/textures/dragon.png");
 
-    // Make Gold harder to hit and tweak others
-    for (auto& s : symbols)
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Blue, TextureType::Jack));
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Green, TextureType::Queen));
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Purple, TextureType::King));
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Red, TextureType::Ace));
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Gold, TextureType::Dragon));
+
+    /* set custom odds for each symbol type */
+    for (const auto& s : symbols)
     {
         if (s->type == SymbolType::Gold)
         {
-            s->set_symbol_odds(0.1f);
+            s->set_symbol_odds(0.2f);
         }
         else if (s->type == SymbolType::Purple)
         {
@@ -86,7 +95,7 @@ void Game::initialize_cells()
             SlotCell cell;
 
             cell.mesh = std::make_unique<Mesh>(rect);
-            cell.mesh->set_shader_type(ShaderType::Color);
+            cell.mesh->set_shader_type(ShaderType::Texture);
 
             // Position calculation
             float x = offsetX + c * spacingX;
@@ -121,23 +130,37 @@ void Game::update_cells()
         weights.push_back(s->get_symbol_odds());
     }
 
+    // Local lookup from TextureType to concrete OpenGL texture ID
+    auto get_texture_id_for_type = [this](TextureType t) -> unsigned int
+    {
+        switch (t)
+        {
+        case TextureType::Jack:   return jack_texture;
+        case TextureType::Queen:  return queen_texture;
+        case TextureType::King:   return king_texture;
+        case TextureType::Ace:    return ace_texture;
+        case TextureType::Dragon: return dragon_texture;
+        case TextureType::Wild:   return wild_texture;
+        case TextureType::Scatter:return scatter_texture;
+        default:                  return 0;
+        }
+    };
+
     for (int index = 0; index < static_cast<int>(slot_cells.size()); ++index)
     {
         auto& cell = slot_cells[index];
-        const int r = index / cols;
-        const int c = index % cols;
-
         const int symbol_idx = rng.random_weighted_index(weights);
         cell.symbol = symbols[symbol_idx];
 
-        /*
-        std::cout << "Cell index " << index
-                  << " (row " << r << ", col " << c << ") -> "
-                  << symbol_type_name(cell.symbol->type)
-                  << " (type " << static_cast<int>(cell.symbol->type) << ")"
-                  << ", odds " << cell.symbol->get_symbol_odds() << "\n";
-                  */
+        if (!cell.mesh || !cell.symbol)
+            continue;
 
+        // Configure mesh render state from symbol once per assignment
+        const TextureType t_type = cell.symbol->get_texture_type();
+        const unsigned int tex_id = get_texture_id_for_type(t_type);
+
+        cell.mesh->set_shader_type(ShaderType::Texture);
+        cell.mesh->set_texture_id(tex_id);
     }
 }
 

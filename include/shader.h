@@ -4,7 +4,8 @@
 enum class ShaderType
 {
     Color,
-    Background
+    Background,
+    Texture
 };
 
 class Shader

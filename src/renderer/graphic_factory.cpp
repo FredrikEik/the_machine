@@ -7,10 +7,16 @@ GeometryData MeshFactory::create_square(float width, float height)
     data.height = height;
 
     data.vertices = {
-        -data.width, -data.height,
-         data.width, -data.height,
-         data.width,  data.height,
-        -data.width,  data.height
+        -data.width, -data.height, // 0
+         data.width, -data.height, // 1
+         data.width,  data.height, // 2
+        -data.width,  data.height  // 3
+    };
+    data.texcoords = {
+        0.0f, 0.0f, // 0
+        1.0f, 0.0f, // 1
+        1.0f, 1.0f, // 2
+        0.0f, 1.0f  // 3
     };
 
     data.indices = {

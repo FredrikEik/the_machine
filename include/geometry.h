@@ -13,6 +13,7 @@ struct GeometryData
 {
     std::vector<float> vertices;
     std::vector<unsigned int> indices;
+    std::vector<float> texcoords;
     float width{};
     float height{};
 };

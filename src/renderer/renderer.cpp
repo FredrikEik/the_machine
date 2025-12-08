@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "texture.h"
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 #include <iostream>
@@ -36,9 +37,13 @@ void Renderer::initialize(int width, int height)
     unsigned int background_shader =Shader::createShaderProgram(
           "../src/utils/shaders/basic.vert",
         "../src/utils/shaders/background.frag");
+    unsigned int texture_shader = Shader::createShaderProgram(
+          "../src/utils/shaders/basic.vert",
+        "../src/utils/shaders/texture.frag");
 
     shader_programs[ShaderType::Background] = background_shader;
     shader_programs[ShaderType::Color] = color_shader;
+    shader_programs[ShaderType::Texture] = texture_shader;
 
 
 
@@ -85,11 +90,26 @@ void Renderer::draw(const Mesh &mesh, const glm::mat4& model, ShaderType shader_
         std::cout << "Warning: 'u_model' uniform not found in shader.\n";
     }
 
-    // set color
-    GLint colorLoc = glGetUniformLocation(shader_program, "u_color");
-    if (colorLoc != -1)
+    // Texture support
+    if (mesh.has_texture())
+        {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, mesh.get_texture_id());
+        GLint texLoc = glGetUniformLocation(shader_program, "u_texture");
+        if (texLoc != -1)
+        {
+            glUniform1i(texLoc, 0); // Texture unit 0
+        }
+
+    }
+    else
     {
-        glUniform4fv(colorLoc, 1, glm::value_ptr(color));
+        // set color
+        GLint colorLoc = glGetUniformLocation(shader_program, "u_color");
+        if (colorLoc != -1)
+        {
+            glUniform4fv(colorLoc, 1, glm::value_ptr(color));
+        }
     }
 
     if (wireframe_mode)

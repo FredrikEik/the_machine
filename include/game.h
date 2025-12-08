@@ -6,6 +6,7 @@
 #include "mesh.h"
 #include "geometry.h"
 #include "rng.h"
+#include "texture.h"
 
 struct PulseState
 {
@@ -95,5 +96,15 @@ private:
     ReelState reel_state;
 
     bool tease_special_feature{false};
+
+    std::unordered_map<TextureType, unsigned int> textures;
+    unsigned int jack_texture{};
+    unsigned int queen_texture{};
+    unsigned int king_texture{};
+    unsigned int ace_texture{};
+    unsigned int dragon_texture{};
+
+    unsigned int wild_texture{};
+    unsigned int scatter_texture{};
 
 };

@@ -25,6 +25,14 @@ Mesh::Mesh(GeometryData& geometry_data) : data(geometry_data)
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
 
+    // Texture coordinate attribute: 2 floats per vertex
+    unsigned int texVBO;
+    glGenBuffers(1, &texVBO);
+    glBindBuffer(GL_ARRAY_BUFFER, texVBO);
+    glBufferData(GL_ARRAY_BUFFER, geometry_data.texcoords.size() * sizeof(float), geometry_data.texcoords.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(1);
+
     glBindVertexArray(0);
 }
 

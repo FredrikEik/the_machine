@@ -5,5 +5,5 @@ uniform vec4 u_color;
 
 void main()
 {
-    frag_color = u_color;
+        frag_color = u_color;
 }

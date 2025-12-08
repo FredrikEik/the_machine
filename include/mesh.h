@@ -24,11 +24,16 @@ public:
     // Actively rescale the quad on the GPU based on the current width/height
     void apply_size_to_vertices();
 
+    bool has_texture() const { return texture_id != 0; }
+    unsigned int get_texture_id() const { return texture_id; }
+    void set_texture_id(unsigned int id) { texture_id = id; }
+
 private:
     unsigned int VAO, VBO, EBO;
     size_t indexCount;
     ShaderType shaderType{};
     GeometryData data;
+    unsigned int texture_id = 0;
 };
 
 #endif //THE_MACHINE_MESH_H
