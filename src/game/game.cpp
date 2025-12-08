@@ -62,15 +62,15 @@ void Game::initialize_symbols()
     {
         if (s->type == SymbolType::Gold)
         {
-            s->set_symbol_odds(0.2f);
+            s->set_symbol_odds(0.3f);
         }
         else if (s->type == SymbolType::Purple)
         {
-            s->set_symbol_odds(0.6f);
+            s->set_symbol_odds(0.8f);
         }
         else if (s->type == SymbolType::Red)
         {
-            s->set_symbol_odds(0.4f);
+            s->set_symbol_odds(0.6f);
         }
         else if (s->type == SymbolType::Green)
         {
@@ -82,12 +82,12 @@ void Game::initialize_symbols()
         }
         else if (s->type == SymbolType::Wild)
         {
-            s->set_symbol_odds(.8f);
+            s->set_symbol_odds(.2f);
             s->set_wild(true);
         }
         else if (s->type == SymbolType::Scatter)
         {
-            s->set_symbol_odds(0.15f);
+            s->set_symbol_odds(.5f);
         }
     }
 }
@@ -134,9 +134,36 @@ void Game::initialize_cells()
     update_cells();
 }
 
+int Game::pick_valid_symbol_for_reel(int reel_index, const std::vector<float>& weights,
+                                     const bool has_scatter_on_reel[cols])
+{
+    // Keep sampling from the weighted distribution until we hit a symbol
+    // that satisfies both the Wild and Scatter constraints for this reel.
+    while (true)
+    {
+        const int symbol_idx = rng.random_weighted_index(weights);
+        const auto& symbol = symbols[symbol_idx];
+        const SymbolType type = symbol->type;
+
+        // Rule 1: Wild cannot be on reel 1 or 5 (indices 0 and cols - 1)
+        if (type == SymbolType::Wild && (reel_index == 0 || reel_index == cols - 1))
+        {
+            continue; // reject and resample
+        }
+
+        // Rule 2: Only one Scatter per reel
+        if (type == SymbolType::Scatter && has_scatter_on_reel[reel_index])
+        {
+            continue; // reject and resample
+        }
+
+        return symbol_idx; // valid for this reel
+    }
+}
+
+
 void Game::update_cells()
 {
-
     if (symbols.empty() || slot_cells.empty())
     {
         return;
@@ -150,8 +177,11 @@ void Game::update_cells()
         weights.push_back(s->get_symbol_odds());
     }
 
-    // Local lookup from TextureType to concrete OpenGL texture ID
-    auto get_texture_id_for_type = [this](TextureType t) -> unsigned int
+    // Track whether each reel already has a Scatter assigned
+    bool has_scatter_on_reel[cols] = { false, false, false, false, false };
+
+    // Helper: map TextureType to concrete OpenGL texture ID
+    auto get_texture_id_for_type = [this](const TextureType t) -> unsigned int
     {
         switch (t)
         {
@@ -175,34 +205,26 @@ void Game::update_cells()
         }
     };
 
-    /* Assign symbols to each cell based on weighted random selection */
+    // Assign symbols to each cell with Wild / Scatter constraints
     for (int index = 0; index < static_cast<int>(slot_cells.size()); ++index)
     {
         auto& cell = slot_cells[index];
-        const int symbol_idx = rng.random_weighted_index(weights);
 
-        /* wild cannot be on reel 1 or 5, reroll if so*/
-        auto reel1 = reel_state.reels[0];
-        auto reel5 = reel_state.reels[4];
+        // Determine which reel this cell belongs to (0..cols-1)
+        const int reel_index = index % cols;
 
-        if (symbols[symbol_idx]->type == SymbolType::Wild &&
-            (std::find(reel1.symbol_indices.begin(), reel1.symbol_indices.end(), index) != reel1.symbol_indices.end() ||
-             std::find(reel5.symbol_indices.begin(), reel5.symbol_indices.end(), index) != reel5.symbol_indices.end()))
-        {
-            // Reroll symbol index
-            int new_symbol_idx;
-            do
-            {
-                new_symbol_idx = rng.random_weighted_index(weights);
-                std::cout << "Rerolled wild symbol at cell " << index << " to "
-                          << symbol_type_name(symbols[new_symbol_idx]->type) << "\n";
-            }
-            while (symbols[new_symbol_idx]->type == SymbolType::Wild);
-
-            cell.symbol = symbols[new_symbol_idx];
-        }
-        else
+        // Use helper to pick a valid symbol index for this reel
+        int symbol_idx = pick_valid_symbol_for_reel(reel_index, weights, has_scatter_on_reel);
         cell.symbol = symbols[symbol_idx];
+
+        // If we just placed a Scatter, remember it for this reel
+        if (cell.symbol->type == SymbolType::Scatter)
+        {
+            has_scatter_on_reel[reel_index] = true;
+        }
+
+        if (!cell.mesh || !cell.symbol)
+            continue;
 
         // Configure mesh render state from symbol once per assignment
         const TextureType t_type = cell.symbol->get_texture_type();
@@ -605,8 +627,8 @@ void Game::initialize()
 {
     initialize_background();
     initialize_symbols();
-    initialize_cells();
     initialize_reels();
+    initialize_cells();
 
     std::cout << "Welcome and Good luck!\n Starting balance: " << total_credits << "\n";
 }

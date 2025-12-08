@@ -61,6 +61,7 @@ private:
     void update_cells();
     int evaluate_line(std::vector<SlotCell>& cells, const std::vector<int>& line_indices, int bet, int line_id);
     int check_winning_combinations(std::vector<SlotCell>& cells);
+    void activate_bonus_feature();
 
     /* animations */
     void start_pulse_for_line(const std::vector<int>& line_indices, int repetitions);
@@ -97,14 +98,17 @@ private:
 
     bool tease_special_feature{false};
 
-    std::unordered_map<TextureType, unsigned int> textures;
     unsigned int jack_texture{};
     unsigned int queen_texture{};
     unsigned int king_texture{};
     unsigned int ace_texture{};
     unsigned int dragon_texture{};
-
     unsigned int wild_texture{};
     unsigned int scatter_texture{};
 
+    bool bonus_active{false};
+
+    int pick_valid_symbol_for_reel(int reel_index,
+                                   const std::vector<float>& weights,
+                                   const bool has_scatter_on_reel[cols]);
 };
