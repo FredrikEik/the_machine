@@ -10,11 +10,14 @@ static const char* symbol_type_name(SymbolType type)
 {
     switch (type)
     {
-    case SymbolType::Blue:   return "Blue";
-    case SymbolType::Green:  return "Green";
-    case SymbolType::Purple: return "Purple";
-    case SymbolType::Red:    return "Red";
-    case SymbolType::Gold:   return "Gold";
+    case SymbolType::Blue:   return "Jack";
+    case SymbolType::Green:  return "Queen";
+    case SymbolType::Purple: return "King";
+    case SymbolType::Red:    return "Ace";
+    case SymbolType::Gold:   return "Dragon";
+    case SymbolType::Wild:   return "Wild";
+    case SymbolType::Scatter:return "Scatter";
+
     default:                 return "Unknown";
     }
 }
@@ -40,11 +43,19 @@ void Game::initialize_symbols()
     ace_texture = tex.load_texture("../src/utils/textures/ace.png");
     dragon_texture = tex.load_texture("../src/utils/textures/dragon.png");
 
+    wild_texture = tex.load_texture("../src/utils/textures/wild.png");
+    scatter_texture = tex.load_texture("../src/utils/textures/scatter.png");
+
+    /* regular symbols */
     symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Blue, TextureType::Jack));
     symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Green, TextureType::Queen));
     symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Purple, TextureType::King));
     symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Red, TextureType::Ace));
     symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Gold, TextureType::Dragon));
+
+    /* special symbols */
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Wild, TextureType::Wild));
+    symbols.emplace_back(std::make_shared<Symbol>(SymbolType::Scatter, TextureType::Scatter));
 
     /* set custom odds for each symbol type */
     for (const auto& s : symbols)
@@ -68,6 +79,15 @@ void Game::initialize_symbols()
         else if (s->type == SymbolType::Blue)
         {
             s->set_symbol_odds(1.0f);
+        }
+        else if (s->type == SymbolType::Wild)
+        {
+            s->set_symbol_odds(.8f);
+            s->set_wild(true);
+        }
+        else if (s->type == SymbolType::Scatter)
+        {
+            s->set_symbol_odds(0.15f);
         }
     }
 }
@@ -135,25 +155,54 @@ void Game::update_cells()
     {
         switch (t)
         {
-        case TextureType::Jack:   return jack_texture;
-        case TextureType::Queen:  return queen_texture;
-        case TextureType::King:   return king_texture;
-        case TextureType::Ace:    return ace_texture;
-        case TextureType::Dragon: return dragon_texture;
-        case TextureType::Wild:   return wild_texture;
-        case TextureType::Scatter:return scatter_texture;
-        default:                  return 0;
+        case TextureType::Jack:
+            return jack_texture;
+        case TextureType::Queen:
+            return queen_texture;
+        case TextureType::King:
+            return king_texture;
+        case TextureType::Ace:
+            return ace_texture;
+        case TextureType::Dragon:
+            return dragon_texture;
+        case TextureType::Wild:
+            return wild_texture;
+        case TextureType::Scatter:
+            return scatter_texture;
+
+        default:
+            return 0;
         }
     };
 
+    /* Assign symbols to each cell based on weighted random selection */
     for (int index = 0; index < static_cast<int>(slot_cells.size()); ++index)
     {
         auto& cell = slot_cells[index];
         const int symbol_idx = rng.random_weighted_index(weights);
-        cell.symbol = symbols[symbol_idx];
 
-        if (!cell.mesh || !cell.symbol)
-            continue;
+        /* wild cannot be on reel 1 or 5, reroll if so*/
+        auto reel1 = reel_state.reels[0];
+        auto reel5 = reel_state.reels[4];
+
+        if (symbols[symbol_idx]->type == SymbolType::Wild &&
+            (std::find(reel1.symbol_indices.begin(), reel1.symbol_indices.end(), index) != reel1.symbol_indices.end() ||
+             std::find(reel5.symbol_indices.begin(), reel5.symbol_indices.end(), index) != reel5.symbol_indices.end()))
+        {
+            // Reroll symbol index
+            int new_symbol_idx;
+            do
+            {
+                new_symbol_idx = rng.random_weighted_index(weights);
+                std::cout << "Rerolled wild symbol at cell " << index << " to "
+                          << symbol_type_name(symbols[new_symbol_idx]->type) << "\n";
+            }
+            while (symbols[new_symbol_idx]->type == SymbolType::Wild);
+
+            cell.symbol = symbols[new_symbol_idx];
+        }
+        else
+        cell.symbol = symbols[symbol_idx];
 
         // Configure mesh render state from symbol once per assignment
         const TextureType t_type = cell.symbol->get_texture_type();
@@ -379,7 +428,7 @@ int Game::evaluate_line(std::vector<SlotCell>& cells, const std::vector<int>& li
     for (std::size_t i = 1; i < line_indices.size(); ++i)
     {
         SlotCell& cell = cells[line_indices[i]];
-        if (!cell.symbol || cell.symbol->type != first_type)
+        if (!cell.symbol || cell.symbol->type != first_type && !cell.symbol->wild())
         {
             break; // streak ends here
         }
@@ -476,7 +525,6 @@ int Game::evaluate_line(std::vector<SlotCell>& cells, const std::vector<int>& li
         // Only pulse the exact winning segment, not the entire line
         start_pulse_for_line(winning_segment, reps);
     }
-
 
     return payout;
 }

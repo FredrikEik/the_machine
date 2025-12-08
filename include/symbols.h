@@ -33,9 +33,22 @@ public:
     void set_texture_type(const TextureType t_type) { texture_type = t_type; }
     [[nodiscard]] TextureType get_texture_type() const { return texture_type; }
 
+    void set_wild(const bool value) { is_wild = value; }
+    [[nodiscard]] bool wild() const { return is_wild; }
+
+    void set_scatter(const bool value) { is_scatter = value; }
+    [[nodiscard]] bool scatter() const { return is_scatter; }
+
+    bool operator==(const Symbol& other) const
+    {
+        return type == other.type;
+    }
+
 private:
     float odds{1.0f}; // 1 = 1 / total symbols (e.g., 1/5 symbols = 20% chance)
     TextureType texture_type{};
+    bool is_wild{false};
+    bool is_scatter{false};
 };
 
 #endif //THE_MACHINE_SYMBOLS_H
